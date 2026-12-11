@@ -1,0 +1,46 @@
+name: 布吉岛批量查询
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "gamelog=对局记录 / gamestats=游戏数据"
+        default: gamelog
+      gametype:
+        description: "游戏数据用: bedwars/skywars/vdefense/arenapvp/anqu/kitbattle/anni/achievement/survivalgame"
+        default: bedwars
+      subtype:
+        description: "榜单类型 all/2025/2026"
+        default: all
+      interval:
+        description: "请求间隔(毫秒)"
+        default: "3000"
+
+permissions:
+  contents: read
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: 批量查询
+        env:
+          BJD_TOKEN: ${{ secrets.BJD_TOKEN }}
+          MODE: ${{ inputs.mode }}
+          GAMETYPE: ${{ inputs.gametype }}
+          SUBTYPE: ${{ inputs.subtype }}
+          INTERVAL: ${{ inputs.interval }}
+        run: |
+          node 命令行查询.mjs --token="$BJD_TOKEN" --ids=玩家列表.txt \
+            --mode="$MODE" --gametype="$GAMETYPE" --subtype="$SUBTYPE" --interval="$INTERVAL"
+      - name: 上传结果
+        uses: actions/upload-artifact@v4
+        with:
+          name: bjd-result
+          path: 查询结果_*.json
+          if-no-files-found: error
