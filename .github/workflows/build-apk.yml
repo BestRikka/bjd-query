@@ -22,12 +22,23 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
-      - name: 安装 Android SDK 组件
+      - name: 准备 Android SDK（用镜像自带的，缺什么补什么）
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+          set -x
+          SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          SM=""
+          for c in "$SDK/cmdline-tools/latest/bin/sdkmanager" "$SDK/cmdline-tools/16.0/bin/sdkmanager" "$(command -v sdkmanager || true)"; do
+            if [ -n "$c" ] && [ -x "$c" ]; then SM="$c"; break; fi
+          done
+          echo "sdkmanager=$SM"
+          if [ -n "$SM" ]; then
+            ( yes | "$SM" --licenses >/dev/null 2>&1 ) || true
+            "$SM" --install "platforms;android-34" "build-tools;34.0.0" "platform-tools" >/dev/null 2>&1 || true
+          fi
+          echo "--- platforms ---"; ls "$SDK/platforms" || true
+          echo "--- build-tools ---"; ls "$SDK/build-tools" || true
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -37,9 +48,7 @@ jobs:
         run: |
           mkdir -p src-project
           tar -xzf android-project.tar.gz -C src-project
-          echo "--- 工程结构 ---"
           ls -la src-project
-          echo "--- 首页文件 ---"
           ls -l src-project/app/src/main/assets
 
       - name: 编译 debug APK
